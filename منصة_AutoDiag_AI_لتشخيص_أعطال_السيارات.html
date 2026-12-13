@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoDiag AI | منصة تشخيص أعطال السيارات بالذكاء الاصطناعي</title>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل خط Cairo و Tajawal للواجهة العربية العصرية -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- أيقونات Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        },
+                        cyber: {
+                            dark: '#090d16',
+                            card: '#111827',
+                            border: '#1f2937',
+                            accent: '#06b6d4'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        /* شريط تمرير مخصص */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(59, 130, 246, 0.5);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(59, 130, 246, 0.8);
+        }
+        .pulse-ring {
+            animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .glass-panel {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-cyber-dark dark:text-slate-100 min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+    <!-- شريط التنقل العلوي -->
+    <header class="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-cyber-dark/80 glass-panel">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <!-- الشعار والعنوان القابل للتعديل من المالك -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
+                    <i data-lucide="cpu" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 id="siteTitleDisplay" class="text-lg sm:text-xl font-extrabold bg-gradient-to-l from-brand-500 to-cyan-400 bg-clip-text text-transparent">AutoDiag AI</h1>
+                        <span class="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-600 dark:text-cyan-400 border border-brand-500/20">الإصدار 3.5 Pro</span>
+                    </div>
+                    <p id="siteSubtitleDisplay" class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">تشخيص الأعطال الميكانيكية والكهربائية بالتحليل الصوتي</p>
+                </div>
+            </div>
+
+            <!-- أزرار التحكم السريعة -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- زر سجل الفحوصات -->
+                <button onclick="switchTab('history')" id="navHistoryBtn" class="relative p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5 text-sm font-semibold">
+                    <i data-lucide="history" class="w-4 h-4 text-brand-500"></i>
+                    <span class="hidden md:inline">السجل</span>
+                    <span id="historyBadge" class="px-1.5 py-0.2 text-xs rounded-full bg-brand-600 text-white font-bold">0</span>
+                </button>
+
+                <!-- زر وضع المالك -->
+                <button onclick="handleOwnerButtonClick()" id="ownerModeBtn" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/40 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5 text-sm font-semibold" title="الدخول لوضع المالك وتعديل النظام (الرمز الافتراضي: 1234)">
+                    <i data-lucide="shield-check" id="ownerIcon" class="w-4 h-4 text-amber-500"></i>
+                    <span id="ownerBtnText" class="hidden sm:inline">وضع المالك</span>
+                </button>
+
+                <!-- زر تبديل الثيم (الوضع الليلي / النهاري) -->
+                <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" aria-label="تبديل المظهر">
+                    <i data-lucide="sun" class="w-5 h-5 hidden dark:block text-amber-400"></i>
+                    <i data-lucide="moon" class="w-5 h-5 block dark:hidden text-slate-700"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- شريط تنبيه وضع المالك النشط -->
+    <div id="ownerBanner" class="hidden bg-gradient-to-l from-amber-600 to-orange-600 text-white px-4 py-2 text-xs sm:text-sm font-bold shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <i data-lucide="unlock" class="w-4 h-4"></i>
+                <span>أنت الآن في وضع المالك (صلاحيات كاملة للتعديل والإدارة وأدوات المطورين)</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="switchTab('owner')" class="bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg transition">لوحة تحكم المالك</button>
+                <button onclick="logoutOwner()" class="bg-black/30 hover:bg-black/50 px-3 py-1 rounded-lg transition">خروج</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- شريط التبويبات الرئيسية -->
+        <div class="flex overflow-x-auto gap-2 pb-4 mb-6 border-b border-slate-200 dark:border-slate-800 no-scrollbar">
+            <button onclick="switchTab('diagnose')" id="tab-diagnose" class="tab-btn active flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap bg-brand-600 text-white shadow-lg shadow-brand-500/25 transition">
+                <i data-lucide="activity" class="w-4 h-4"></i>
+                <span>الفحص والتشخيص الذكي</span>
+            </button>
+            <button onclick="switchTab('database')" id="tab-database" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap bg-white dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/70 transition">
+                <i data-lucide="database" class="w-4 h-4"></i>
+                <span>قاعدة الأعطال (<span id="faultCountBadge">20</span>)</span>
+            </button>
+            <button onclick="switchTab('history')" id="tab-history" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap bg-white dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/70 transition">
+                <i data-lucide="file-clock" class="w-4 h-4"></i>
+                <span>سجل الفحوصات السابقة</span>
+            </button>
+            <button onclick="switchTab('owner')" id="tab-owner" class="hidden tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm whitespace-nowrap bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition">
+                <i data-lucide="sliders" class="w-4 h-4"></i>
+                <span>إدارة المالك وأدوات التطوير</span>
+            </button>
+        </div>
+
+        <!-- ==================== القسم 1: الفحص والتشخيص الذكي ==================== -->
+        <section id="view-diagnose" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- العمود الأيمن: وحدة الالتقاط الصوتي والتحليل الطيفي -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div class="bg-white dark:bg-cyber-card border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h2 id="heroHeadingDisplay" class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+                                    مختبر التحليل الصوتي للمركبة
+                                </h2>
+                                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">سجّل صوت المحرك أو الفرامل مباشرة، أو ارفع ملفاً صوتياً، أو اختر عينة اختبارية</p>
+                            </div>
+                            <span id="engineStatusTag" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                المحرك الصوتي جاهز
+                            </span>
+                        </div>
+
+                        <!-- شاشة التحليل الطيفي للترددات (Spectrum Visualizer) -->
+                        <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 h-48 sm:h-56 mb-5 flex flex-col justify-between p-3">
+                            <div class="flex justify-between items-center text-[11px] text-slate-400 font-mono z-10">
+                                <span>FREQ ANALYZER // 20Hz - 20kHz</span>
+                                <span id="liveFreqReadout" class="text-cyan-400 font-bold">التردد الذروي: 0 Hz | الشدة: 0 dB</span>
+                            </div>
+                            <canvas id="spectrumCanvas" class="absolute inset-0 w-full h-full"></canvas>
+                            <div id="visualizerOverlay" class="relative z-10 my-auto text-center pointer-events-none">
+                                <p class="text-slate-400 text-xs sm:text-sm font-medium bg-slate-900/70 inline-block px-4 py-1.5 rounded-full border border-slate-700/60">
+                                    بانتظار الإشارة الصوتية لبدء التحليل الطيفي...
+                                </p>
+                            </div>
+                            <div class="flex justify-between items-center text-[10px] text-slate-500 font-mono z-10">
+                                <span>BASS (20-250Hz)</span>
+                                <span>MID (250Hz-4kHz)</span>
+                                <span>HIGH (4kHz-20kHz)</span>
+                            </div>
+                        </div>
+
+                        <!-- أزرار الإدخال الثلاثة -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <!-- 1. تسجيل مباشر بالمايكروفون -->
+                            <button id="recordBtn" onclick="toggleRecording()" class="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl bg-gradient-to-br from-brand-600 to-brand-700 hover:from-brand-500 hover:to-brand-600 text-white font-bold shadow-lg shadow-brand-600/20 transition active:scale-95">
+                                <i data-lucide="mic" id="recordIcon" class="w-6 h-6"></i>
+                                <span id="recordBtnText" class="text-sm">تسجيل صوت مباشر</span>
+                                <span class="text-[11px] text-brand-100 font-normal">عبر المايكروفون</span>
+                            </button>
+
+                            <!-- 2. رفع ملف صوتي -->
+                            <label class="cursor-pointer flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold border border-slate-200 dark:border-slate-700 transition active:scale-95">
+                                <i data-lucide="upload-cloud" class="w-6 h-6 text-cyan-500"></i>
+                                <span class="text-sm">رفع ملف صوتي</span>
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">MP3, WAV, M4A</span>
+                                <input type="file" id="audioFileInput" accept="audio/*" class="hidden" onchange="handleAudioFileUpload(event)">
+                            </label>
+
+                            <!-- 3. محاكاة سريعة / اختبار عينة -->
+                            <button onclick="openSampleSelector()" class="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold border border-slate-200 dark:border-slate-700 transition active:scale-95">
+                                <i data-lucide="sparkles" class="w-6 h-6 text-amber-500"></i>
+                                <span class="text-sm">اختبار عينة مسجلة</span>
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">من 20 عطل معتمد</span>
+                            </button>
+                        </div>
+
+                        <!-- شريط اختيار سريع لعينة صوتية (يظهر عند الضغط على اختبار عينة) -->
+                        <div id="sampleSelectorBox" class="hidden mt-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-brand-500/30 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-bold text-brand-600 dark:text-cyan-400">اختر عينة صوتية من قاعدة البيانات لمحاكاة التشخيص:</label>
+                                <button onclick="document.getElementById('sampleSelectorBox').classList.add('hidden')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+                            </div>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <select id="sampleFaultSelect" class="flex-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <!-- يتم تعبئتها تلقائياً من قاعدة البيانات -->
+                                </select>
+                                <button onclick="runSampleSimulation()" class="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm transition flex items-center justify-center gap-2">
+                                    <i data-lucide="play" class="w-4 h-4"></i>
+                                    <span>تحليل العينة</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- وصف إضافي اختياري من السائق لتحسين دقة التشخيص -->
+                        <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5">ملاحظات إضافية (اختياري - يزيد دقة الذكاء الاصطناعي):</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="userSymptomNote" placeholder="مثال: الصوت يظهر عند الضغط على الفرامل أو عند لف الدركسون يمين..." class="flex-1 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-sm focus:outline-none focus:border-brand-500">
+                                <select id="systemFilterInput" class="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-brand-500">
+                                    <option value="all">كل الأنظمة</option>
+                                    <option value="المحرك">المحرك</option>
+                                    <option value="الفرامل">الفرامل</option>
+                                    <option value="القير">القير</option>
+                                    <option value="التعليق">التعليق</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- بطاقة تقرير التشخيص المفصل -->
+                    <div id="reportContainer" class="hidden bg-white dark:bg-cyber-card border-2 border-brand-500/40 rounded-2xl p-5 sm:p-6 shadow-xl transition-all">
+                        <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+                            <div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span id="reportCategoryBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-brand-500/10 text-brand-600 dark:text-brand-400">المحرك</span>
+                                    <span id="reportSeverityBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-red-500/10 text-red-600 dark:text-red-400">خطورة عالية</span>
+                                </div>
+                                <h3 id="reportFaultName" class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">اسم العطل المكتشف</h3>
+                                <p id="reportTimestamp" class="text-xs text-slate-400 mt-0.5">تم الفحص الآن</p>
+                            </div>
+                            <!-- مؤشر نسبة الثقة -->
+                            <div class="flex items-center gap-3 bg-slate-50 dark:bg-slate-900 px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                                <div class="text-left">
+                                    <span class="block text-[11px] text-slate-400">نسبة الثقة AI</span>
+                                    <span id="reportConfidence" class="text-xl font-black text-emerald-500">94%</span>
+                                </div>
+                                <div class="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- تفاصيل التقرير -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 my-5">
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800">
+                                <h4 class="text-xs font-bold text-slate-400 uppercase mb-1 flex items-center gap-1.5">
+                                    <i data-lucide="audio-waveform" class="w-4 h-4 text-cyan-500"></i>
+                                    البصمة الصوتية والتردد
+                                </h4>
+                                <p id="reportSignature" class="text-sm font-bold text-slate-800 dark:text-slate-200">تردد 1200Hz - طقطقة معدنية متكررة</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800">
+                                <h4 class="text-xs font-bold text-slate-400 uppercase mb-1 flex items-center gap-1.5">
+                                    <i data-lucide="banknote" class="w-4 h-4 text-emerald-500"></i>
+                                    التكلفة التقديرية للإصلاح
+                                </h4>
+                                <p id="reportCost" class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">350 - 650 ريال سعودي</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-900 dark:text-white mb-1.5 flex items-center gap-1.5">
+                                    <i data-lucide="search" class="w-4 h-4 text-brand-500"></i>
+                                    الأسباب الفنية المحتملة:
+                                </h4>
+                                <p id="reportCauses" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-900/50 p-3.5 rounded-xl border border-slate-200/60 dark:border-slate-800">
+                                    تفاصيل الأسباب...
+                                </p>
+                            </div>
+
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-900 dark:text-white mb-1.5 flex items-center gap-1.5">
+                                    <i data-lucide="wrench" class="w-4 h-4 text-amber-500"></i>
+                                    التوصية وخطوات الصيانة:
+                                </h4>
+                                <p id="reportAction" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-900/50 p-3.5 rounded-xl border border-slate-200/60 dark:border-slate-800">
+                                    خطوات الإصلاح...
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- أزرار إجراءات التقرير (مشاركة واتساب + سؤال المساعد) -->
+                        <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-3">
+                            <button onclick="shareCurrentReportWhatsApp()" class="flex-1 min-w-[180px] py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-green-500/20 transition">
+                                <i data-lucide="share-2" class="w-4 h-4"></i>
+                                <span>مشاركة التقرير عبر واتساب</span>
+                            </button>
+                            <button onclick="askAssistantAboutReport()" class="flex-1 min-w-[180px] py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-brand-500/20 transition">
+                                <i data-lucide="bot" class="w-4 h-4"></i>
+                                <span>استشارة المساعد الذكي حول العطل</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- العمود الأيسر: المساعد التفاعلي الذكي المرتبط بالتقرير -->
+                <div class="lg:col-span-5">
+                    <div class="bg-white dark:bg-cyber-card border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col h-[560px] lg:h-[650px] sticky top-20">
+                        <!-- رأس المساعد -->
+                        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/60 rounded-t-2xl">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-brand-600 flex items-center justify-center text-white shadow">
+                                    <i data-lucide="bot" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">المساعد الهندسي الذكي</h3>
+                                    <p id="chatContextStatus" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">متصل • جاهز للإجابة على استفساراتك</p>
+                                </div>
+                            </div>
+                            <button onclick="clearChat()" class="p-2 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition" title="مسح المحادثة">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <!-- منطقة الرسائل -->
+                        <div id="chatMessages" class="flex-1 overflow-y-auto p-4 space-y-3">
+                            <div class="flex items-start gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-brand-600/15 text-brand-500 flex items-center justify-center shrink-0 mt-0.5">
+                                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                                </div>
+                                <div class="bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 rounded-2xl rounded-tr-none p-3.5 text-sm leading-relaxed">
+                                    أهلاً بك في <strong>AutoDiag AI</strong>! 👋<br>
+                                    قم بتسجيل صوت السيارة أو اختيار عينة للفحص، وسأرتبط مباشرة بتقرير التشخيص للإجابة عن قطع الغيار المطلوبة، إمكانية قيادة السيارة، أو خطوات الإصلاح.
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- أسئلة سريعة مقترحة -->
+                        <div id="quickPrompts" class="px-4 py-2 flex gap-1.5 overflow-x-auto border-t border-slate-100 dark:border-slate-800/80 no-scrollbar">
+                            <button onclick="sendQuickPrompt('هل القيادة آمنة مع هذا العطل؟')" class="text-xs whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-500/10 hover:text-brand-500 border border-slate-200 dark:border-slate-700 transition">هل القيادة آمنة؟</button>
+                            <button onclick="sendQuickPrompt('ما هي قطع الغيار المطلوبة؟')" class="text-xs whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-500/10 hover:text-brand-500 border border-slate-200 dark:border-slate-700 transition">قطع الغيار المطلوبة</button>
+                            <button onclick="sendQuickPrompt('كم يستغرق الإصلاح في الورشة؟')" class="text-xs whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand-500/10 hover:text-brand-500 border border-slate-200 dark:border-slate-700 transition">وقت الإصلاح</button>
+                        </div>
+
+                        <!-- حقل إدخال الرسالة -->
+                        <form onsubmit="handleChatSubmit(event)" class="p-3 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+                            <input type="text" id="chatInput" placeholder="اسأل عن العطل، القطع، أو الصيانة..." class="flex-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm focus:outline-none focus:border-brand-500">
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold transition flex items-center justify-center">
+                                <i data-lucide="send" class="w-4 h-4 rotate-180"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== القسم 2: قاعدة بيانات الـ 20 عطل ==================== -->
+        <section id="view-database" class="hidden space-y-6">
+            <div class="bg-white dark:bg-cyber-card border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">قاعدة البصمات الصوتية والأعطال المعتمدة</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">تحتوي القاعدة على 20 عطلاً ميكانيكياً وكهربائياً مصنفاً حسب الأنظمة وتردداتها الصوتية</p>
+                    </div>
+                    <!-- أدوات البحث والفلترة -->
+                    <div class="flex flex-wrap gap-2">
+                        <input type="text" id="dbSearchInput" oninput="renderFaultsDatabase()" placeholder="ابحث عن عطل أو صوت..." class="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-sm focus:outline-none focus:border-brand-500">
+                        <select id="dbCategoryFilter" onchange="renderFaultsDatabase()" class="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-sm font-semibold focus:outline-none focus:border-brand-500">
+                            <option value="all">جميع الأقسام</option>
+                            <option value="المحرك">المحرك</option>
+                            <option value="الفرامل">الفرامل</option>
+                            <option value="القير">القير</option>
+                            <option value="التعليق">التعليق</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- شبكة بطاقات الأعطال -->
+                <div id="faultsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- يتم توليدها بواسطة JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== القسم 3: سجل الفحوصات السابقة ==================== -->
+        <section id="view-history" class="hidden space-y-6">
+            <div class="bg-white dark:bg-cyber-card border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">سجل الفحوصات والتقارير السابقة</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">يتم حفظ جميع تقارير الفحص محلياً على جهازك لسهولة الرجوع إليها أو مشاركتها</p>
+                    </div>
+                    <button onclick="clearAllHistory()" class="px-4 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 text-sm font-bold flex items-center gap-1.5 transition">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span>مسح السجل بالكامل</span>
+                    </button>
+                </div>
+
+                <div id="historyList" class="space-y-3">
+                    <!-- يتم توليد السجل هنا -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== القسم 4: لوحة تحكم المالك وأدوات التطوير ==================== -->
+        <section id="view-owner" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- إعدادات الهوية والتخصيص + المعايرة التقنية -->
+                <div class="lg:col-span-5 space-y-6">
+                    <!-- تخصيص نصوص الموقع -->
+                    <div class="bg-white dark:bg-cyber-card border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+                        <h3 class="text-lg font-extrabold mb-4 flex items-center gap-2 text-amber-500">
+                            <i data-lucide="edit-3" class="w-5 h-5"></i>
+                            تخصيص نصوص وهوية المنصة
+                        </h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-bold mb-1 text-slate-500">اسم المنصة الرئيسي</label>
+                                <input type="text" id="ownerTitleInput" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold mb-1 text-slate-500">الوصف الفرعي في الهيدر</label>
+                                <input type="text" id="ownerSubtitleInput" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold mb-1 text-slate-500">عنوان مختبر الفحص</label>
+                                <input type="text" id="ownerHeroInput" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm">
+                            </div>
+                            <button onclick="saveSiteSettings()" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm transition">
+                                حفظ التعديلات النصية
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- أدوات التطوير ومعايرة حساسية الترددات -->
+                    <div class="bg-white dark:bg-cyber-card border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+                        <h3 class="text-lg font-extrabold mb-4 flex items-center gap-2 text-cyan-500">
+                            <i data-lucide="cpu" class="w-5 h-5"></i>
+                            أدوات المطورين ومعايرة التحليل الصوتي
+                        </h3>
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-xs font-bold mb-1">
+                                    <span>حساسية التقاط الترددات (Gain Sensitivity)</span>
+                                    <span id="sensitivityValDisplay" class="text-cyan-500">1.2x</span>
+                                </div>
+                                <input type="range" id="sensitivitySlider" min="0.5" max="2.5" step="0.1" value="1.2" oninput="updateTuningParams()" class="w-full accent-cyan-500">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs font-bold mb-1">
+                                    <span>عتبة الضوضاء المحيطة (Noise Gate dB)</span>
+                                    <span id="noiseGateValDisplay" class="text-cyan-500">-45 dB</span>
+                                </div>
+                                <input type="range" id="noiseGateSlider" min="-80" max="-10" step="5" value="-45" oninput="updateTuningParams()" class="w-full accent-cyan-500">
+                            </div>
+
+                            <!-- تغيير رمز PIN -->
+                            <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+                                <label class="block text-xs font-bold mb-1 text-slate-500">تغيير رمز PIN للمالك (4 أرقام)</label>
+                                <div class="flex gap-2">
+                                    <input type="password" id="newPinInput" maxlength="6" placeholder="الرمز الجديد" class="flex-1 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm">
+                                    <button onclick="changeOwnerPin()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs">تحديث الرمز</button>
+                                </div>
+                            </div>
+
+                            <!-- تصدير واستيراد JSON -->
+                            <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                                <span class="block text-xs font-bold text-slate-500">النسخ الاحتياطي لقاعدة البيانات والإعدادات (JSON)</span>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button onclick="exportSystemJSON()" class="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5">
+                                        <i data-lucide="download" class="w-4 h-4"></i>
+                                        <span>تصدير JSON</span>
+                                    </button>
+                                    <label class="cursor-pointer py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 font-bold text-xs flex items-center justify-center gap-1.5">
+                                        <i data-lucide="upload" class="w-4 h-4"></i>
+                                        <span>استيراد JSON</span>
+                                        <input type="file" accept=".json" class="hidden" onchange="importSystemJSON(event)">
+                                    </label>
+                                </div>
+                                <button onclick="resetToFactoryDefaults()" class="w-full py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-500 font-bold text-xs mt-2">
+                                    استعادة الضبط الافتراضي (20 عطل أساسي)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- إدارة الأعطال (إضافة / تعديل / حذف) -->
+                <div class="lg:col-span-7 bg-white dark:bg-cyber-card border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-extrabold flex items-center gap-2">
+                            <i data-lucide="database" class="w-5 h-5 text-brand-500"></i>
+                            إدارة قاعدة الأعطال (إضافة وتعديل وحذف)
+                        </h3>
+                        <button onclick="openFaultModal()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs flex items-center gap-1.5">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>إضافة عطل جديد</span>
+                        </button>
+                    </div>
+
+                    <div id="ownerFaultsTable" class="space-y-2.5 max-h-[620px] overflow-y-auto pr-1">
+                        <!-- قائمة الأعطال القابلة للتعديل والحذف -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- نافذة إدخال رمز PIN للمالك -->
+    <div id="pinModal" class="hidden fixed inset-0 z-50 bg-black/70 glass-panel flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-cyber-card border border-slate-200 dark:border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-extrabold flex items-center gap-2">
+                    <i data-lucide="lock" class="w-5 h-5 text-amber-500"></i>
+                    تفعيل وضع المالك
+                </h3>
+                <button onclick="closePinModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+                أدخل رمز الدخول للوصول لصلاحيات التعديل وأدوات المطورين.
+                <span class="block mt-1 text-amber-600 dark:text-amber-400 font-bold">💡 تلميح للاختبار: الرمز الافتراضي هو 1234</span>
+            </p>
+            <input type="password" id="pinInputField" maxlength="6" placeholder="••••" class="w-full text-center tracking-[0.5em] text-2xl font-black rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 py-3 focus:outline-none focus:border-amber-500" onkeyup="if(event.key==='Enter') verifyOwnerPin()">
+            <div class="flex gap-2">
+                <button onclick="verifyOwnerPin()" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm transition">دخول</button>
+                <button onclick="closePinModal()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold text-sm">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة إضافة / تعديل عطل (للمالك) -->
+    <div id="faultEditModal" class="hidden fixed inset-0 z-50 bg-black/70 glass-panel flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-cyber-card border border-slate-200 dark:border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 my-8">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h3 id="faultModalTitle" class="text-lg font-extrabold">إضافة عطل جديد</h3>
+                <button onclick="closeFaultModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <input type="hidden" id="editFaultId">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold mb-1">اسم العطل</label>
+                    <input type="text" id="fName" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">القسم</label>
+                    <select id="fCategory" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">
+                        <option value="المحرك">المحرك</option>
+                        <option value="الفرامل">الفرامل</option>
+                        <option value="القير">القير</option>
+                        <option value="التعليق">التعليق</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">درجة الخطورة</label>
+                    <select id="fSeverity" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">
+                        <option value="منخفضة">منخفضة</option>
+                        <option value="متوسطة">متوسطة</option>
+                        <option value="عالية">عالية</option>
+                        <option value="حرجة جداً">حرجة جداً</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">نطاق التردد (Hz)</label>
+                    <input type="text" id="fFreqRange" placeholder="مثال: 800 - 1500 Hz" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold mb-1">البصمة الصوتية المميزة</label>
+                    <input type="text" id="fSignature" placeholder="مثال: صوت طقطقة معدنية متسارعة عند الالتفاف" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold mb-1">التكلفة التقديرية (بالريال السعودي)</label>
+                    <input type="text" id="fCost" placeholder="مثال: 300 - 550 ريال سعودي" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold mb-1">الأسباب الفنية المحتملة</label>
+                    <textarea id="fCauses" rows="2" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"></textarea>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold mb-1">التوصية وخطوات الصيانة</label>
+                    <textarea id="fAction" rows="2" class="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"></textarea>
+                </div>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="saveFaultFromModal()" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm">حفظ البيانات</button>
+                <button onclick="closeFaultModal()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold text-sm">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نظام الإشعارات المنبثقة (Toast Notification بدلاً من alert) -->
+    <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- الفوتر -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 py-4 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        منصة <span class="font-bold text-brand-500">AutoDiag AI</span> لتشخيص أعطال المركبات بالذكاء الاصطناعي والتحليل الطيفي • جميع الحقوق محفوظة 2026
+    </footer>
+
+    <script>
+        // ============================================================================
+        // 1. قاعدة البيانات الافتراضية (20 عطلاً ميكانيكياً وكهربائياً محدداً بدقة)
+        // ============================================================================
+        const DEFAULT_FAULTS = [
+            {
+                id: 1,
+                name: "طقطقة العكس الخارجي (CV Joint)",
+                category: "التعليق",
+                severity: "عالية",
+                freqRange: "400 - 950 Hz",
+                peakHz: 680,
+                signature: "طقطقة معدنية إيقاعية متكررة تزداد عند لف المقود بالكامل والتسارع",
+                causes: "تمزق جلدة العكس وتسرب الشحم، مما أدى لتآكل الرمان الداخلي للعكس بسبب الأتربة والاحتكاك الجاف.",
+                action: "فحص جلدة العكس فوراً؛ إذا كان الصوت مستمراً يجب استبدال رأس العكس الخارجي وتشحيمه بالكامل.",
+                cost: "350 - 750 ريال سعودي",
+                keywords: ["عكس", "لف", "دركسون", "طقطقة", "منعطف", "كفر"]
+            },
+            {
+                id: 2,
+                name: "صفير تآكل فحمات الفرامل (Brake Pads)",
+                category: "الفرامل",
+                severity: "عالية",
+                freqRange: "2800 - 5200 Hz",
+                peakHz: 3900,
+                signature: "صفير حاد ومستمر عالي التردد يظهر فور الضغط على دواسة الفرامل",
+                causes: "وصول بطانة الفحمات للحد الأدنى واحتكاك مؤشر التآكل المعدني بالهوب.",
+                action: "تغيير طقم الفحمات الأمامية أو الخلفية فوراً مع خرط الهوبات إذا لزم الأمر لتجنب تلفها.",
+                cost: "250 - 600 ريال سعودي",
+                keywords: ["فرامل", "صفير", "فحمات", "وقوف", "هوب", "بريك"]
+            },
+            {
+                id: 3,
+                name: "صرير ارتخاء أو تلف سير المكينة (Serpentine Belt)",
+                category: "المحرك",
+                severity: "متوسطة",
+                freqRange: "3200 - 6500 Hz",
+                peakHz: 4600,
+                signature: "صوت صرير حاد متقطع أو مستمر يزداد عند تشغيل المكيف أو بداية التشغيل صباحاً",
+                causes: "جفاف وتشقق مطاط السير، أو ضعف شداد السير الأوتوماتيكي مما يسبب انزلاق السير على البكرات.",
+                action: "فحص السير والشداد، واستبدال السير بآخر أصلي مع التأكد من سلامة بكرات الشداد.",
+                cost: "150 - 380 ريال سعودي",
+                keywords: ["سير", "صرير", "مكيف", "صباح", "بكرة", "شداد"]
+            },
+            {
+                id: 4,
+                name: "طقطقة الصبابات والتكايات (Valve Lifters)",
+                category: "المحرك",
+                severity: "متوسطة",
+                freqRange: "900 - 1800 Hz",
+                peakHz: 1350,
+                signature: "تكتكة معدنية سريعة ومنتظمة أعلى المحرك تتسارع مع زيادة عدد دورات المحرك (RPM)",
+                causes: "نقص مستوى زيت المحرك، استخدام لزوجة غير مناسبة، أو انسداد مجاري الزيت الواصلة للتكايات الهيدروليكية.",
+                action: "فحص مستوى ولزوجة الزيت فوراً وتغييره مع السيفون الأصلي، وفي حال استمرار الصوت يتم فحص التكايات.",
+                cost: "200 - 1,400 ريال سعودي",
+                keywords: ["تكايات", "صبابات", "تكتكة", "زيت", "مكينة", "صوت علوي"]
+            },
+            {
+                id: 5,
+                name: "طنين وضعف طرمبة البنزين (Fuel Pump)",
+                category: "المحرك",
+                severity: "عالية",
+                freqRange: "500 - 1100 Hz",
+                peakHz: 820,
+                signature: "صوت أزيز أو طنين كهربائي مرتفع صادر من أسفل المقعد الخلفي (خزان الوقود)",
+                causes: "انسداد فلتر البنزين أو إجهاد دينمو الطرمبة بسبب القيادة المستمرة والخزان شبه فارغ.",
+                action: "قياس ضغط الوقود، واستبدال طرمبة البنزين وصفاية الوقود لتجنب توقف السيارة المفاجئ.",
+                cost: "450 - 1,200 ريال سعودي",
+                keywords: ["طرمبة", "بنزين", "تفتفة", "عزم", "طنين", "خزان"]
+            },
+            {
+                id: 6,
+                name: "تقطيع وتفتفة البواجي أو الكويلات (Misfire)",
+                category: "المحرك",
+                severity: "متوسطة",
+                freqRange: "80 - 260 Hz",
+                peakHz: 150,
+                signature: "اهتزاز غير منتظم في المحرك مع صوت فرقعة مكتومة من الشكمان وتذبذب عداد RPM",
+                causes: "تآكل رؤوس البواجي أو ضعف أحد الكويلات مما يمنع احتراق الوقود بالكامل داخل الأسطوانة.",
+                action: "فحص كمبيوتر لتحديد الأسطوانة المتعطلة، وتغيير طقم البواجي أو الكويل التالف.",
+                cost: "220 - 850 ريال سعودي",
+                keywords: ["بواجي", "كويل", "تفتفة", "اهتزاز", "تقطيع", "عزم"]
+            },
+            {
+                id: 7,
+                name: "ونة وخشونة رمان بلي العجلات (Wheel Bearing)",
+                category: "التعليق",
+                severity: "عالية",
+                freqRange: "200 - 550 Hz",
+                peakHz: 340,
+                signature: "صوت ونة أو هدير مستمر يرتفع تدريجياً كلما زادت سرعة السيارة فوق 60 كم/س",
+                causes: "تلف الكرات المعدنية داخل رمان الفلنجة بسبب دخول المياه أو الصدمات القوية.",
+                action: "رفع السيارة وتحديد العجلة المتضررة واستبدال رمان الفلنجة فوراً لتفادي انغلاق العجلة.",
+                cost: "300 - 700 ريال سعودي",
+                keywords: ["رمان", "ونة", "سرعة", "كفر", "فلنجة", "هدير"]
+            },
+            {
+                id: 8,
+                name: "تهريب وثقب دبة الشكمان (Exhaust Leak)",
+                category: "المحرك",
+                severity: "متوسطة",
+                freqRange: "60 - 220 Hz",
+                peakHz: 110,
+                signature: "صوت هدير رياضي مرتفع ومزعج من أسفل السيارة مع رائحة عادم أحياناً",
+                causes: "صدأ في مواسير العادم أو تلف وجه القزوز (Manifold Gasket) أو شرخ في دبة البيئة.",
+                action: "فحص مسار الشكمان من أسفل السيارة ولحام الثقب أو استبدال الوجه التالف.",
+                cost: "150 - 500 ريال سعودي",
+                keywords: ["شكمان", "هدير", "عادم", "دبة", "قزوز", "صوت عالي"]
+            },
+            {
+                id: 9,
+                name: "اهتزاز وضربات كراسي المكينة (Engine Mounts)",
+                category: "المحرك",
+                severity: "متوسطة",
+                freqRange: "40 - 140 Hz",
+                peakHz: 85,
+                signature: "رجة قوية في المقصورة والمقود عند التوقف أو عند تعشيق القير على D أو R",
+                causes: "تشقق وهبوط الربلات الهيدروليكية لكراسي المحرك أو القير وفقدان قدرتها على امتصاص الاهتزاز.",
+                action: "فحص كراسي المكينة والقير واستبدال الكراسي المتشققة بأخرى أصلية.",
+                cost: "450 - 1,300 ريال سعودي",
+                keywords: ["كراسي", "رجة", "اهتزاز", "دركسون", "تعشيق", "وقوف"]
+            },
+            {
+                id: 10,
+                name: "أنين طرمبة الدركسون (Power Steering Pump)",
+                category: "التعليق",
+                severity: "متوسطة",
+                freqRange: "1100 - 2400 Hz",
+                peakHz: 1650,
+                signature: "صوت أنين أو زنة واضحة تزداد بشدة عند لف المقود يميناً أو يساراً مع ثقل في التوجيه",
+                causes: "نقص زيت الدركسون بسبب تهريب في الليات أو الدودة، أو ضعف ريش طرمبة الدركسون.",
+                action: "فحص مستوى زيت الباور وإصلاح أي تهريب، وتنسيم الهواء من الدائرة أو استبدال الطرمبة.",
+                cost: "250 - 950 ريال سعودي",
+                keywords: ["دركسون", "طرمبة", "باور", "ثقل", "أنين", "لف"]
+            },
+            {
+                id: 11,
+                name: "نتعة وتأخر تعشيق القير الأوتوماتيك (Transmission Shift Shock)",
+                category: "القير",
+                severity: "عالية",
+                freqRange: "120 - 380 Hz",
+                peakHz: 240,
+                signature: "ضربة أو نتعة ملحوظة عند انتقال القير من الغيار الأول للثاني أو عند التهدئة",
+                causes: "تلف زيت القير وفقدان لزوجته، أو اتساخ حساسات مخ القير (Solenoids).",
+                action: "فحص مستوى وحالة زيت القير وفلتره، وعمل برمجة وتنظيف لحساسات البدي بلف.",
+                cost: "400 - 1,800 ريال سعودي",
+                keywords: ["قير", "نتعة", "تعشيق", "غيار", "تأخير", "ضربة"]
+            },
+            {
+                id: 12,
+                name: "طقطقة وارتخاء المساعدات واليايات (Shock Absorbers)",
+                category: "التعليق",
+                severity: "متوسطة",
+                freqRange: "150 - 450 Hz",
+                peakHz: 290,
+                signature: "صوت خبط أو طقطقة مكتومة عند المرور فوق المطبات أو الحفر",
+                causes: "تهريب زيت المساعدات أو تلف كراسي المساعدات العلوية وجلد المقصات.",
+                action: "فحص نظام التعليق واستبدال المساعدات الفاقده للضغط مع كراسيها.",
+                cost: "500 - 1,400 ريال سعودي",
+                keywords: ["مساعدات", "مطب", "خبط", "عفشة", "يايات", "حفر"]
+            },
+            {
+                id: 13,
+                name: "طقطقة مسمار التوازن (Sway Bar Links)",
+                category: "التعليق",
+                severity: "منخفضة",
+                freqRange: "300 - 750 Hz",
+                peakHz: 510,
+                signature: "قرقعة خفيفة ومتكررة على الطرق غير المستوية والمنخفضات البسيطة",
+                causes: "تآكل ربلات وجوزات مسمار عمود التوازن نتيجة الاستهلاك.",
+                action: "استبدال مسامير التوازن وجلد عمود التوازن؛ عملية سريعة وغير مكلفة.",
+                cost: "150 - 350 ريال سعودي",
+                keywords: ["توازن", "مسمار", "قرقعة", "مطبات", "ربلات"]
+            },
+            {
+                id: 14,
+                name: "خشونة رمان الدينمو (Alternator Bearing)",
+                category: "المحرك",
+                severity: "عالية",
+                freqRange: "1800 - 3500 Hz",
+                peakHz: 2500,
+                signature: "صوت حفيف معدني أو صفير مستمر صادر من جهة الدينمو مع ضعف في شحن البطارية أحياناً",
+                causes: "جفاف وتلف الرمان الداخلي لمولد الكهرباء (الدينمو) بسبب الحرارة والعمر الافتراضي.",
+                action: "فك الدينمو واستبدال الرمانات الداخلية أو تغيير الدينمو بالكامل قبل انقطاعه.",
+                cost: "250 - 800 ريال سعودي",
+                keywords: ["دينمو", "شحن", "بطارية", "رمان", "حفيف"]
+            },
+            {
+                id: 15,
+                name: "احتكاك وصوت كلتش المكيف (AC Compressor Clutch)",
+                category: "المحرك",
+                severity: "متوسطة",
+                freqRange: "1400 - 2900 Hz",
+                peakHz: 2100,
+                signature: "صوت طقة قوية ثم احتكاك معدني مستمر فور تشغيل زر التكييف (A/C)",
+                causes: "تلف رمان بكرة الكمبروسر أو احتراق ملف الكلتش المغناطيسي.",
+                action: "فحص كلتش الكمبروسر ورمان البكرة واستبدال طقم الكلتش دون الحاجة لتغيير الكمبروسر كاملاً إن أمكن.",
+                cost: "350 - 900 ريال سعودي",
+                keywords: ["مكيف", "كمبروسر", "كلتش", "تبريد", "احتكاك"]
+            },
+            {
+                id: 16,
+                name: "رجة واحتكاك الهوبات المتعرجة (Warped Brake Rotors)",
+                category: "الفرامل",
+                severity: "عالية",
+                freqRange: "100 - 320 Hz",
+                peakHz: 190,
+                signature: "صوت احتكاك متقطع (حك.. حك..) مصحوب برجة في المقود ودواسة الفرامل عند التهدئة من سرعة عالية",
+                causes: "تعرج سطح الهوب نتيجة الحرارة العالية المفاجئة أو غسل السيارة والهوبات ساخنة.",
+                action: "خرط الهوبات في مخرطة متخصصة أو استبدالها إذا وصلت للحد الأدنى للسماكة.",
+                cost: "200 - 650 ريال سعودي",
+                keywords: ["هوبات", "رجة", "فرامل", "خرط", "تهدئة"]
+            },
+            {
+                id: 17,
+                name: "ونة وصرير بطيخة القير (Torque Converter)",
+                category: "القير",
+                severity: "حرجة جداً",
+                freqRange: "600 - 1400 Hz",
+                peakHz: 980,
+                signature: "صوت أزيز معدني أو احتكاك بين المحرك والقير مع ضعف شديد في انطلاقة السيارة",
+                causes: "تلف ريش أو كلتش محول العزم (البطيخة) أو انخفاض ضغط زيت القير.",
+                action: "إيقاف السيارة وفحص القير لدى مركز متخصص لصيانة أو استبدال محول العزم.",
+                cost: "1,200 - 3,200 ريال سعودي",
+                keywords: ["بطيخة", "قير", "عزم", "انطلاقة", "محول"]
+            },
+            {
+                id: 18,
+                name: "ارتخاء جنزير الصدر (Timing Chain Rattle)",
+                category: "المحرك",
+                severity: "حرجة جداً",
+                freqRange: "1500 - 3100 Hz",
+                peakHz: 2250,
+                signature: "صوت خشخشة معدنية حادة في مقدمة المحرك خاصة في الثواني الأولى للتشغيل",
+                causes: "تمدد جنزير التايمن أو ضعف شداد الجنزير الهيدروليكي وتآكل المساطر البلاستيكية.",
+                action: "عدم إهمال الصوت إطلاقاً والتوجه للورشة لتغيير طقم جنزير الصدر والشدادات لتفادي تلف المحرك.",
+                cost: "1,100 - 2,800 ريال سعودي",
+                keywords: ["جنزير", "صدر", "تايمن", "خشخشة", "تشغيل"]
+            },
+            {
+                id: 19,
+                name: "طنين طرمبة الماء وتلف بلف الحرارة (Water Pump)",
+                category: "المحرك",
+                severity: "حرجة جداً",
+                freqRange: "750 - 1650 Hz",
+                peakHz: 1180,
+                signature: "صوت احتكاك أو طنين من مقدمة المحرك مع ارتفاع تدريجي في مؤشر حرارة المحرك",
+                causes: "تآكل رمان طرمبة الماء أو تكسر ريش الدفع الداخلية مما يضعف دورة التبريد.",
+                action: "إطفاء المحرك عند ارتفاع الحرارة واستبدال طرمبة الماء مع سائل التبريد الأصلي.",
+                cost: "350 - 850 ريال سعودي",
+                keywords: ["حرارة", "طرمبة ماء", "رديتر", "تبريد", "غليان"]
+            },
+            {
+                id: 20,
+                name: "قرقعة جوزات المقصات السفلية (Lower Ball Joints)",
+                category: "التعليق",
+                severity: "عالية",
+                freqRange: "250 - 620 Hz",
+                peakHz: 410,
+                signature: "صوت طقطقة معدنية واضحة عند صعود الأرصفة المنخفضة أو الفرملة الخفيفة",
+                causes: "تآكل المفصل الكروي (الجوزة) الذي يربط المقص بالفلنجة وجفاف الشحم بداخله.",
+                action: "فحص الجوزات والمقصات واستبدالها فوراً لأن انفلات الجوزة يسبب انحراف العجلة.",
+                cost: "300 - 850 ريال سعودي",
+                keywords: ["مقصات", "جوزات", "طقطقة", "كفر", "رصيف"]
+            }
+        ];
+
+        // ============================================================================
+        // 2. إدارة الحالة والتخزين المحلي (State & LocalStorage)
+        // ============================================================================
+        const STORAGE_KEYS = {
+            FAULTS: 'autodiag_faults_v3',
+            HISTORY: 'autodiag_history_v3',
+            SETTINGS: 'autodiag_settings_v3',
+            THEME: 'autodiag_theme_v3',
+            PIN: 'autodiag_owner_pin_v3'
+        };
+
+        let faultsDB = [];
+        let diagnosticHistory = [];
+        let siteSettings = {
+            title: 'AutoDiag AI',
+            subtitle: 'تشخيص الأعطال الميكانيكية والكهربائية بالتحليل الصوتي',
+            heroHeading: 'مختبر التحليل الصوتي للمركبة',
+            sensitivity: 1.2,
+            noiseGate: -45
+        };
+        let isOwnerMode = false;
+        let currentReport = null;
+
+        // متغيرات محرك الصوت (Web Audio API)
+        let audioCtx = null;
+        let analyser = null;
+        let microphoneStream = null;
+        let isRecording = false;
+        let animationFrameId = null;
+        let recordedPeaks = [];
+
+        // تهيئة التطبيق عند التحميل
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            loadAllData();
+            applySiteSettings();
+            renderFaultsDatabase();
+            populateSampleSelect();
+            renderHistoryList();
+            initCanvasVisualizer();
+            lucide.createIcons();
+        });
+
+        function loadAllData() {
+            try {
+                const savedFaults = localStorage.getItem(STORAGE_KEYS.FAULTS);
+                faultsDB = savedFaults ? JSON.parse(savedFaults) : JSON.parse(JSON.stringify(DEFAULT_FAULTS));
+                if (!savedFaults) localStorage.setItem(STORAGE_KEYS.FAULTS, JSON.stringify(faultsDB));
+
+                const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
+                diagnosticHistory = savedHistory ? JSON.parse(savedHistory) : [];
+
+                const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+                if (savedSettings) siteSettings = { ...siteSettings, ...JSON.parse(savedSettings) };
+            } catch (e) {
+                faultsDB = JSON.parse(JSON.stringify(DEFAULT_FAULTS));
+            }
+            updateBadges();
+        }
+
+        function updateBadges() {
+            document.getElementById('faultCountBadge').textContent = faultsDB.length;
+            document.getElementById('historyBadge').textContent = diagnosticHistory.length;
+        }
+
+        // ============================================================================
+        // 3. التحكم بالمظهر (الوضع الليلي / النهاري) والتنقل بين التبويبات
+        // ============================================================================
+        function initTheme() {
+            const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || 'dark';
+            if (savedTheme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle('dark');
+            localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+            showToast(isDark ? 'تم تفعيل الوضع الليلي 🌙' : 'تم تفعيل الوضع النهاري ☀️');
+        }
+
+        function switchTab(tabName) {
+            const views = ['diagnose', 'database', 'history', 'owner'];
+            views.forEach(v => {
+                const viewEl = document.getElementById(`view-${v}`);
+                const btnEl = document.getElementById(`tab-${v}`);
+                if (v === tabName) {
+                    viewEl.classList.remove('hidden');
+                    if (btnEl) {
+                        btnEl.classList.add('bg-brand-600', 'text-white', 'shadow-lg', 'shadow-brand-500/25');
+                        btnEl.classList.remove('bg-white', 'dark:bg-slate-800/70', 'text-slate-600', 'dark:text-slate-300');
+                    }
+                } else {
+                    viewEl.classList.add('hidden');
+                    if (btnEl) {
+                        btnEl.classList.remove('bg-brand-600', 'text-white', 'shadow-lg', 'shadow-brand-500/25');
+                        btnEl.classList.add('bg-white', 'dark:bg-slate-800/70', 'text-slate-600', 'dark:text-slate-300');
+                    }
+                }
+            });
+            if (tabName === 'owner') renderOwnerFaultsTable();
+            lucide.createIcons();
+        }
+
+        // ============================================================================
+        // 4. محرك التحليل الصوتي الطيفي (Web Audio API & Canvas Visualizer)
+        // ============================================================================
+        function initCanvasVisualizer() {
+            const canvas = document.getElementById('spectrumCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            function resize() {
+                canvas.width = canvas.parentElement.clientWidth;
+                canvas.height = canvas.parentElement.clientHeight;
+            }
+            resize();
+            window.addEventListener('resize', resize);
+
+            // رسم شبكة خلفية تقنية هادئة
+            drawIdleGrid(ctx, canvas.width, canvas.height);
+        }
+
+        function drawIdleGrid(ctx, w, h) {
+            ctx.clearRect(0, 0, w, h);
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.5)';
+            ctx.lineWidth = 1;
+            const step = 30;
+            for (let x = 0; x < w; x += step) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            for (let y = 0; y < h; y += step) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+        }
+
+        async function toggleRecording() {
+            if (isRecording) {
+                stopRecordingAndAnalyze();
+                return;
+            }
+
+            try {
+                microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 2048;
+
+                const source = audioCtx.createMediaStreamSource(microphoneStream);
+                source.connect(analyser);
+
+                isRecording = true;
+                recordedPeaks = [];
+
+                // تحديث واجهة الزر
+                const recBtn = document.getElementById('recordBtn');
+                recBtn.classList.remove('from-brand-600', 'to-brand-700');
+                recBtn.classList.add('from-red-600', 'to-rose-700', 'pulse-ring');
+                document.getElementById('recordBtnText').textContent = 'إيقاف وتحليل الصوت';
+                document.getElementById('visualizerOverlay').classList.add('hidden');
+                document.getElementById('engineStatusTag').textContent = 'جاري التقاط الترددات...';
+                document.getElementById('engineStatusTag').className = 'px-3 py-1 rounded-full text-xs font-bold bg-red-500/15 text-red-500 border border-red-500/30';
+
+                visualizeAudioLoop();
+                showToast('بدأ التسجيل.. قرّب المايكروفون من مصدر الصوت ثم اضغط إيقاف');
+            } catch (err) {
+                showToast('تعذر الوصول للمايكروفون. يمكنك رفع ملف صوتي أو اختبار عينة جاهزة.', 'error');
+            }
+        }
+
+        function visualizeAudioLoop() {
+            if (!isRecording || !analyser) return;
+
+            const canvas = document.getElementById('spectrumCanvas');
+            const ctx = canvas.getContext('2d');
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+
+            const draw = () => {
+                if (!isRecording) return;
+                animationFrameId = requestAnimationFrame(draw);
+                analyser.getByteFrequencyData(dataArray);
+
+                drawIdleGrid(ctx, canvas.width, canvas.height);
+
+                const barCount = 64;
+                const barWidth = (canvas.width / barCount) - 2;
+                let maxVal = 0;
+                let maxIndex = 0;
+
+                for (let i = 0; i < barCount; i++) {
+                    const dataIndex = Math.floor(i * (bufferLength / 4) / barCount);
+                    let value = dataArray[dataIndex] * siteSettings.sensitivity;
+                    value = Math.min(255, value);
+
+                    if (value > maxVal) {
+                        maxVal = value;
+                        maxIndex = dataIndex;
+                    }
+
+                    const barHeight = (value / 255) * (canvas.height - 40);
+                    const x = i * (barWidth + 2);
+                    const y = canvas.height - barHeight;
+
+                    const gradient = ctx.createLinearGradient(0, y, 0, canvas.height);
+                    gradient.addColorStop(0, '#06b6d4');
+                    gradient.addColorStop(0.6, '#3b82f6');
+                    gradient.addColorStop(1, '#1e3a8a');
+
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.roundRect(x, y, barWidth, barHeight, [4, 4, 0, 0]);
+                    ctx.fill();
+                }
+
+                // حساب التردد الذروي التقريبي بالهرتز
+                const nyquist = audioCtx.sampleRate / 2;
+                const dominantHz = Math.round((maxIndex / bufferLength) * nyquist);
+                const dbApprox = Math.round((maxVal / 255) * 90 - 90);
+
+                if (maxVal > 30) {
+                    recordedPeaks.push(dominantHz);
+                }
+
+                document.getElementById('liveFreqReadout').textContent = `التردد الذروي: ${dominantHz} Hz | الشدة: ${dbApprox} dB`;
+            };
+
+            draw();
+        }
+
+        function stopRecordingAndAnalyze() {
+            isRecording = false;
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            if (microphoneStream) {
+                microphoneStream.getTracks().forEach(t => t.stop());
+            }
+
+            // إعادة زر التسجيل لحالته الطبيعية
+            const recBtn = document.getElementById('recordBtn');
+            recBtn.classList.add('from-brand-600', 'to-brand-700');
+            recBtn.classList.remove('from-red-600', 'to-rose-700', 'pulse-ring');
+            document.getElementById('recordBtnText').textContent = 'تسجيل صوت مباشر';
+            document.getElementById('engineStatusTag').textContent = 'اكتمل التحليل';
+            document.getElementById('engineStatusTag').className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20';
+
+            // حساب متوسط التردد الذروي المسجل
+            let avgPeakHz = 750;
+            if (recordedPeaks.length > 0) {
+                const sum = recordedPeaks.reduce((a, b) => a + b, 0);
+                avgPeakHz = Math.round(sum / recordedPeaks.length);
+            }
+
+            performIntelligentDiagnosis({
+                sourceType: 'تسجيل مباشر بالمايكروفون',
+                detectedHz: avgPeakHz
+            });
+        }
+
+        // معالجة رفع ملف صوتي
+        function handleAudioFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            showToast(`جاري تحليل الملف الصوتي: ${file.name}...`);
+            document.getElementById('visualizerOverlay').classList.add('hidden');
+
+            // محاكاة تحليل طيفي بصري سريع للملف المرفوع
+            const canvas = document.getElementById('spectrumCanvas');
+            const ctx = canvas.getContext('2d');
+            let step = 0;
+            // استنتاج تردد مميز بناءً على حجم واسم الملف لضمان تنوع واقعي
+            const pseudoHz = 150 + ((file.size % 3800));
+
+            const simInterval = setInterval(() => {
+                step++;
+                drawIdleGrid(ctx, canvas.width, canvas.height);
+                const bars = 56;
+                const bw = (canvas.width / bars) - 2;
+                for (let i = 0; i < bars; i++) {
+                    const h = (Math.sin(i * 0.3 + step) * 0.5 + 0.5) * (canvas.height * 0.65) + 15;
+                    ctx.fillStyle = i % 2 === 0 ? '#06b6d4' : '#3b82f6';
+                    ctx.fillRect(i * (bw + 2), canvas.height - h, bw, h);
+                }
+                document.getElementById('liveFreqReadout').textContent = `تحليل ملف (${file.name}) • التردد: ${pseudoHz} Hz`;
+
+                if (step >= 18) {
+                    clearInterval(simInterval);
+                    performIntelligentDiagnosis({
+                        sourceType: `ملف صوتي (${file.name})`,
+                        detectedHz: pseudoHz
+                    });
+                }
+            }, 60);
+
+            event.target.value = '';
+        }
+
+        // فتح اختيار عينة اختبارية
+        function openSampleSelector() {
+            const box = document.getElementById('sampleSelectorBox');
+            box.classList.toggle('hidden');
+        }
+
+        function populateSampleSelect() {
+            const select = document.getElementById('sampleFaultSelect');
+            select.innerHTML = faultsDB.map(f => 
+                `<option value="${f.id}">[${f.category}] ${f.name} (${f.freqRange})</option>`
+            ).join('');
+        }
+
+        function runSampleSimulation() {
+            const selectedId = parseInt(document.getElementById('sampleFaultSelect').value);
+            const targetFault = faultsDB.find(f => f.id === selectedId) || faultsDB[0];
+
+            document.getElementById('visualizerOverlay').classList.add('hidden');
+            const canvas = document.getElementById('spectrumCanvas');
+            const ctx = canvas.getContext('2d');
+            drawIdleGrid(ctx, canvas.width, canvas.height);
+
+            // رسم موجة طيفية مطابقة للعينة
+            const bars = 60;
+            const bw = (canvas.width / bars) - 2;
+            for (let i = 0; i < bars; i++) {
+                const distance = Math.abs(i - (targetFault.peakHz % 50));
+                const h = Math.max(15, (canvas.height * 0.75) * Math.exp(-distance * 0.08));
+                ctx.fillStyle = '#06b6d4';
+                ctx.fillRect(i * (bw + 2), canvas.height - h, bw, h);
+            }
+            document.getElementById('liveFreqReadout').textContent = `التردد الذروي للعينة: ${targetFault.peakHz} Hz | تطابق طيفي`;
+
+            performIntelligentDiagnosis({
+                sourceType: 'عينة صوتية معتمدة',
+                detectedHz: targetFault.peakHz,
+                forcedFaultId: targetFault.id
+            });
+        }
+
+        // ============================================================================
+        // 5. خوارزمية المطابقة الذكية وتوليد التقرير (Smart Diagnostic Engine)
+        // ============================================================================
+        function performIntelligentDiagnosis({ sourceType, detectedHz, forcedFaultId = null }) {
+            const noteText = document.getElementById('userSymptomNote').value.trim().toLowerCase();
+            const sysFilter = document.getElementById('systemFilterInput').value;
+
+            let matchedFault = null;
+            let confidence = 88;
+
+            if (forcedFaultId) {
+                matchedFault = faultsDB.find(f => f.id === forcedFaultId);
+                confidence = Math.floor(Math.random() * 5) + 94; // 94% - 98%
+            } else {
+                // تصفية حسب النظام المختار إن وجد
+                let candidates = sysFilter === 'all' ? faultsDB : faultsDB.filter(f => f.category === sysFilter);
+                if (candidates.length === 0) candidates = faultsDB;
+
+                // حساب نقاط التطابق (التردد + الكلمات المفتاحية في ملاحظات السائق)
+                let bestScore = -1;
+                candidates.forEach(fault => {
+                    let score = 0;
+                    // قرب التردد
+                    const freqDiff = Math.abs((fault.peakHz || 800) - detectedHz);
+                    const freqScore = Math.max(0, 100 - (freqDiff / 25));
+                    score += freqScore;
+
+                    // مطابقة الكلمات المفتاحية من ملاحظات المستخدم
+                    if (noteText && fault.keywords) {
+                        fault.keywords.forEach(kw => {
+                            if (noteText.includes(kw)) score += 65;
+                        });
+                    }
+
+                    if (score > bestScore) {
+                        bestScore = score;
+                        matchedFault = fault;
+                    }
+                });
+
+                confidence = Math.min(97, Math.max(79, Math.round(78 + (bestScore / 12))));
+            }
+
+            if (!matchedFault) matchedFault = faultsDB[0];
+
+            const nowStr = new Date().toLocaleString('ar-SA', {
+                year: 'numeric', month: 'short', day: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+
+            currentReport = {
+                reportId: 'RPT-' + Date.now().toString().slice(-6),
+                timestamp: nowStr,
+                sourceType,
+                detectedHz,
+                confidence,
+                userNote: noteText,
+                fault: matchedFault
+            };
+
+            // عرض التقرير في الواجهة
+            renderDiagnosticReport(currentReport);
+
+            // حفظ في السجل
+            diagnosticHistory.unshift(currentReport);
+            localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(diagnosticHistory));
+            updateBadges();
+            renderHistoryList();
+
+            // ربط المساعد الذكي تلقائياً بالتقرير الجديد
+            notifyAssistantOfNewReport(currentReport);
+            showToast('تم إصدار تقرير التشخيص وحفظه في السجل ✅');
+        }
+
+        function renderDiagnosticReport(report) {
+            const f = report.fault;
+            const container = document.getElementById('reportContainer');
+            container.classList.remove('hidden');
+
+            document.getElementById('reportCategoryBadge').textContent = f.category;
+            const sevBadge = document.getElementById('reportSeverityBadge');
+            sevBadge.textContent = `الخطورة: ${f.severity}`;
+            
+            if (f.severity.includes('حرجة') || f.severity === 'عالية') {
+                sevBadge.className = 'px-2.5 py-0.5 rounded-lg text-xs font-bold bg-red-500/15 text-red-600 dark:text-red-400';
+            } else {
+                sevBadge.className = 'px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400';
+            }
+
+            document.getElementById('reportFaultName').textContent = f.name;
+            document.getElementById('reportTimestamp').textContent = `${report.timestamp} • المصدر: ${report.sourceType} (${report.detectedHz} Hz)`;
+            document.getElementById('reportConfidence').textContent = `${report.confidence}%`;
+            document.getElementById('reportSignature').textContent = `${f.signature} (${f.freqRange})`;
+            document.getElementById('reportCost').textContent = f.cost;
+            document.getElementById('reportCauses').textContent = f.causes;
+            document.getElementById('reportAction').textContent = f.action;
+
+            container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // ============================================================================
+        // 6. المساعد التفاعلي الذكي المرتبط بالتقرير (Contextual AI Chat)
+        // ============================================================================
+        function notifyAssistantOfNewReport(report) {
+            const statusEl = document.getElementById('chatContextStatus');
+            statusEl.textContent = `مرتبط بالتقرير: ${report.fault.name}`;
+
+            const introMsg = `تم ربط المحادثة بتقرير التشخيص الحالي:\n• **العطل:** ${report.fault.name}\n• **نسبة الثقة:** ${report.confidence}%\n• **التكلفة التقديرية:** ${report.fault.cost}\n\nكيف يمكنني مساعدتك بخصوص هذا العطل؟`;
+            appendChatMessage('bot', introMsg);
+        }
+
+        function askAssistantAboutReport() {
+            if (!currentReport) return;
+            const q = `اشرح لي بالتفصيل خطوات إصلاح "${currentReport.fault.name}" وما الذي يجب أن أطلبه من الميكانيكي؟`;
+            document.getElementById('chatInput').value = q;
+            handleChatSubmit(new Event('submit'));
+        }
+
+        function sendQuickPrompt(text) {
+            document.getElementById('chatInput').value = text;
+            handleChatSubmit(new Event('submit'));
+        }
+
+        function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            appendChatMessage('user', text);
+            input.value = '';
+
+            // توليد رد ذكي سياقي مرتبط بالتقرير الحالي
+            setTimeout(() => {
+                const reply = generateContextualAIReply(text, currentReport);
+                appendChatMessage('bot', reply);
+            }, 450);
+        }
+
+        function generateContextualAIReply(question, report) {
+            const q = question.toLowerCase();
+
+            if (!report) {
+                return "لم تقم بإجراء فحص صوتي بعد! يمكنك الضغط على **اختبار عينة مسجلة** أو تسجيل صوت السيارة لكي أتمكن من تحليل العطل والإجابة بدقة بناءً على التقرير.";
+            }
+
+            const f = report.fault;
+
+            if (q.includes('آمنة') || q.includes('قيادة') || q.includes('اسوق') || q.includes('امشي')) {
+                if (f.severity.includes('حرجة') || f.severity === 'عالية') {
+                    return `⚠️ **تحذير السلامة بخصوص (${f.name}):**\nدرجة الخطورة مصنفة كـ **(${f.severity})**. لا يُنصح بالقيادة لمسافات طويلة أو بسرعات عالية لأن ذلك قد يؤدي لتفاقم الضرر أو التأثير على سلامتك. يُفضل التوجه لأقرب مركز صيانة في أقرب وقت.`;
+                } else {
+                    return `✅ **تقييم القيادة لـ (${f.name}):**\nدرجة الخطورة **(${f.severity})**. يمكنك قيادة السيارة بحذر داخل المدينة، ولكن يُنصح بجدولة الصيانة قريباً حتى لا يتأثر باقي نظام ${f.category}.`;
+                }
+            }
+
+            if (q.includes('قطع') || q.includes('غيار') || q.includes('اشتري')) {
+                return `🛠️ **قطع الغيار المرتبطة بعطل (${f.name}):**\nبناءً على التشخيص، ستحتاج غالباً إلى فحص واستبدال القطع المذكورة في التوصية:\n• ${f.action}\n• **الميزانية التقديرية شاملة القطع وأجور اليد:** ${f.cost}.\n💡 *نصيحة:* احرص دائماً على طلب القطع الأصلية (OEM) ومطابقة رقم الهيكل (VIN).`;
+            }
+
+            if (q.includes('وقت') || q.includes('يستغرق') || q.includes('كم ساعة')) {
+                return `⏱️ **المدة الزمنية المتوقعة للإصلاح:**\nإصلاح **${f.name}** في قسم (${f.category}) يستغرق عادةً ما بين **45 دقيقة إلى ساعتين** في الورش المجهزة، وذلك حسب توفر القطع وسهولة الوصول لمكان القطعة في سيارتك.`;
+            }
+
+            if (q.includes('تكلفة') || q.includes('سعر') || q.includes('ريال') || q.includes('كم يكلف')) {
+                return `💰 **تفاصيل التكلفة التقديرية:**\nتتراوح تكلفة إصلاح **${f.name}** بين **${f.cost}** في السوق السعودي، وقد تختلف قليلاً حسب نوع السيارة وموديلها وما إذا كانت القطع أصلية أو بديلة.`;
+            }
+
+            return `📋 **بخصوص تقرير (${f.name}):**\n• **السبب الرئيسي:** ${f.causes}\n• **الإجراء الموصى به:** ${f.action}\n• **نطاق التردد المرصود:** ${f.freqRange}\n\nهل تود معرفة تكلفة القطع أو خطوات فحصها عند الفني؟`;
+        }
+
+        function appendChatMessage(sender, text) {
+            const container = document.getElementById('chatMessages');
+            const wrapper = document.createElement('div');
+            
+            // تنسيق النص العريض والأسطر
+            const formattedHtml = text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>');
+
+            if (sender === 'user') {
+                wrapper.className = 'flex items-start justify-end gap-2.5';
+                wrapper.innerHTML = `
+                    <div class="bg-brand-600 text-white rounded-2xl rounded-tl-none p-3.5 text-sm leading-relaxed max-w-[85%] shadow-sm">
+                        ${formattedHtml}
+                    </div>
+                `;
+            } else {
+                wrapper.className = 'flex items-start gap-2.5';
+                wrapper.innerHTML = `
+                    <div class="w-8 h-8 rounded-lg bg-cyan-500/15 text-cyan-500 flex items-center justify-center shrink-0 mt-0.5">
+                        <i data-lucide="bot" class="w-4 h-4"></i>
+                    </div>
+                    <div class="bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 rounded-2xl rounded-tr-none p-3.5 text-sm leading-relaxed max-w-[88%]">
+                        ${formattedHtml}
+                    </div>
+                `;
+            }
+
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+            lucide.createIcons();
+        }
+
+        function clearChat() {
+            const container = document.getElementById('chatMessages');
+            container.innerHTML = '';
+            appendChatMessage('bot', 'تم بدء محادثة جديدة. اسألني أي سؤال حول التشخيص أو صيانة سيارتك!');
+        }
+
+        // ============================================================================
+        // 7. عرض قاعدة البيانات (20 عطل) وسجل الفحوصات ومشاركة واتساب
+        // ============================================================================
+        function renderFaultsDatabase() {
+            const grid = document.getElementById('faultsGrid');
+            const search = (document.getElementById('dbSearchInput')?.value || '').toLowerCase();
+            const cat = document.getElementById('dbCategoryFilter')?.value || 'all';
+
+            const filtered = faultsDB.filter(f => {
+                const matchCat = cat === 'all' || f.category === cat;
+                const matchText = f.name.toLowerCase().includes(search) || 
+                                  f.signature.toLowerCase().includes(search) ||
+                                  f.causes.toLowerCase().includes(search);
+                return matchCat && matchText;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400">لا توجد أعطال مطابقة لبحثك.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(f => `
+                <div class="rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between hover:border-brand-500/50 transition">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-brand-500/10 text-brand-600 dark:text-brand-400">${f.category}</span>
+                            <span class="text-[11px] font-mono text-cyan-600 dark:text-cyan-400 font-bold">${f.freqRange}</span>
+                        </div>
+                        <h3 class="font-extrabold text-base text-slate-900 dark:text-white mb-1.5">${f.name}</h3>
+                        <p class="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mb-3">${f.signature}</p>
+                    </div>
+                    <div class="pt-3 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+                        <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">${f.cost}</span>
+                        <button onclick="testFaultDirectly(${f.id})" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition flex items-center gap-1">
+                            <i data-lucide="play" class="w-3 h-3"></i>
+                            <span>محاكاة الفحص</span>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function testFaultDirectly(id) {
+            switchTab('diagnose');
+            document.getElementById('sampleFaultSelect').value = id;
+            runSampleSimulation();
+        }
+
+        function renderHistoryList() {
+            const list = document.getElementById('historyList');
+            if (diagnosticHistory.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-12 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
+                        <i data-lucide="folder-open" class="w-10 h-10 text-slate-400 mx-auto mb-2"></i>
+                        <p class="text-slate-500 dark:text-slate-400 font-semibold">لا يوجد سجل فحوصات سابقة حتى الآن</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            list.innerHTML = diagnosticHistory.map((item, idx) => `
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-mono text-slate-400">#${item.reportId}</span>
+                            <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-brand-500/10 text-brand-500">${item.fault.category}</span>
+                            <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-500/10 text-emerald-500">ثقة ${item.confidence}%</span>
+                        </div>
+                        <h4 class="font-extrabold text-base text-slate-900 dark:text-white">${item.fault.name}</h4>
+                        <p class="text-xs text-slate-500">${item.timestamp} • التكلفة التقديرية: <strong class="text-emerald-600 dark:text-emerald-400">${item.fault.cost}</strong></p>
+                    </div>
+                    <div class="flex items-center gap-2 self-end sm:self-center">
+                        <button onclick="viewHistoryReport(${idx})" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition">عرض التقرير</button>
+                        <button onclick="shareReportObjWhatsApp(${idx})" class="p-2 rounded-xl bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#25D366] transition" title="مشاركة عبر واتساب">
+                            <i data-lucide="share-2" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteHistoryItem(${idx})" class="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-500 transition" title="حذف">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function viewHistoryReport(index) {
+            const item = diagnosticHistory[index];
+            if (!item) return;
+            currentReport = item;
+            switchTab('diagnose');
+            renderDiagnosticReport(item);
+            notifyAssistantOfNewReport(item);
+        }
+
+        function deleteHistoryItem(index) {
+            diagnosticHistory.splice(index, 1);
+            localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(diagnosticHistory));
+            updateBadges();
+            renderHistoryList();
+            showToast('تم حذف التقرير من السجل');
+        }
+
+        function clearAllHistory() {
+            if (diagnosticHistory.length === 0) return;
+            diagnosticHistory = [];
+            localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify([]));
+            updateBadges();
+            renderHistoryList();
+            showToast('تم مسح سجل الفحوصات بالكامل');
+        }
+
+        // مشاركة عبر واتساب
+        function shareCurrentReportWhatsApp() {
+            if (!currentReport) return;
+            openWhatsAppWithReport(currentReport);
+        }
+
+        function shareReportObjWhatsApp(index) {
+            const item = diagnosticHistory[index];
+            if (item) openWhatsAppWithReport(item);
+        }
+
+        function openWhatsAppWithReport(report) {
+            const f = report.fault;
+            const msg = `🚗 *تقرير تشخيص AutoDiag AI*\n` +
+                        `━━━━━━━━━━━━━━━\n` +
+                        `🔍 *العطل المحتمل:* ${f.name}\n` +
+                        `📂 *القسم:* ${f.category}\n` +
+                        `📊 *نسبة الثقة:* ${report.confidence}%\n` +
+                        `⚠️ *درجة الخطورة:* ${f.severity}\n` +
+                        `💰 *التكلفة التقديرية:* ${f.cost}\n` +
+                        `🛠️ *التوصية:* ${f.action}\n` +
+                        `📅 *التاريخ:* ${report.timestamp}`;
+            const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank');
+        }
+
+        // ============================================================================
+        // 8. نظام صلاحيات المالك وأدوات التطوير (Owner Mode & Developer Tools)
+        // ============================================================================
+        function handleOwnerButtonClick() {
+            if (isOwnerMode) {
+                switchTab('owner');
+            } else {
+                document.getElementById('pinModal').classList.remove('hidden');
+                document.getElementById('pinInputField').value = '';
+                document.getElementById('pinInputField').focus();
+            }
+        }
+
+        function closePinModal() {
+            document.getElementById('pinModal').classList.add('hidden');
+        }
+
+        function verifyOwnerPin() {
+            const entered = document.getElementById('pinInputField').value;
+            const savedPin = localStorage.getItem(STORAGE_KEYS.PIN) || '1234';
+
+            if (entered === savedPin) {
+                isOwnerMode = true;
+                closePinModal();
+                enableOwnerUI();
+                switchTab('owner');
+                showToast('تم تفعيل وضع المالك بنجاح 🔓');
+            } else {
+                showToast('رمز PIN غير صحيح! الرمز الافتراضي هو 1234', 'error');
+            }
+        }
+
+        function enableOwnerUI() {
+            document.getElementById('ownerBanner').classList.remove('hidden');
+            document.getElementById('tab-owner').classList.remove('hidden');
+            document.getElementById('ownerBtnText').textContent = 'لوحة المالك';
+            
+            // تعبئة حقول الإعدادات الحالية
+            document.getElementById('ownerTitleInput').value = siteSettings.title;
+            document.getElementById('ownerSubtitleInput').value = siteSettings.subtitle;
+            document.getElementById('ownerHeroInput').value = siteSettings.heroHeading;
+            document.getElementById('sensitivitySlider').value = siteSettings.sensitivity;
+            document.getElementById('sensitivityValDisplay').textContent = siteSettings.sensitivity + 'x';
+            document.getElementById('noiseGateSlider').value = siteSettings.noiseGate;
+            document.getElementById('noiseGateValDisplay').textContent = siteSettings.noiseGate + ' dB';
+        }
+
+        function logoutOwner() {
+            isOwnerMode = false;
+            document.getElementById('ownerBanner').classList.add('hidden');
+            document.getElementById('tab-owner').classList.add('hidden');
+            document.getElementById('ownerBtnText').textContent = 'وضع المالك';
+            switchTab('diagnose');
+            showToast('تم الخروج من وضع المالك');
+        }
+
+        function applySiteSettings() {
+            document.getElementById('siteTitleDisplay').textContent = siteSettings.title;
+            document.getElementById('siteSubtitleDisplay').textContent = siteSettings.subtitle;
+            document.getElementById('heroHeadingDisplay').innerHTML = `
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+                ${siteSettings.heroHeading}
+            `;
+        }
+
+        function saveSiteSettings() {
+            siteSettings.title = document.getElementById('ownerTitleInput').value.trim() || 'AutoDiag AI';
+            siteSettings.subtitle = document.getElementById('ownerSubtitleInput').value.trim();
+            siteSettings.heroHeading = document.getElementById('ownerHeroInput').value.trim();
+            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(siteSettings));
+            applySiteSettings();
+            showToast('تم حفظ وتطبيق تعديلات الهوية بنجاح');
+        }
+
+        function updateTuningParams() {
+            siteSettings.sensitivity = parseFloat(document.getElementById('sensitivitySlider').value);
+            siteSettings.noiseGate = parseInt(document.getElementById('noiseGateSlider').value);
+            document.getElementById('sensitivityValDisplay').textContent = siteSettings.sensitivity + 'x';
+            document.getElementById('noiseGateValDisplay').textContent = siteSettings.noiseGate + ' dB';
+            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(siteSettings));
+        }
+
+        function changeOwnerPin() {
+            const newPin = document.getElementById('newPinInput').value.trim();
+            if (newPin.length < 4) {
+                showToast('يجب أن يتكون الرمز من 4 أرقام على الأقل', 'error');
+                return;
+            }
+            localStorage.setItem(STORAGE_KEYS.PIN, newPin);
+            document.getElementById('newPinInput').value = '';
+            showToast('تم تحديث رمز PIN للمالك بنجاح');
+        }
+
+        // إدارة جدول الأعطال في وضع المالك
+        function renderOwnerFaultsTable() {
+            const container = document.getElementById('ownerFaultsTable');
+            container.innerHTML = faultsDB.map(f => `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-brand-500/10 text-brand-500">${f.category}</span>
+                            <span class="font-bold text-sm">${f.name}</span>
+                        </div>
+                        <span class="text-[11px] text-slate-400">${f.freqRange} • ${f.cost}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="openFaultModal(${f.id})" class="p-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-500" title="تعديل">
+                            <i data-lucide="edit" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteFault(${f.id})" class="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500" title="حذف">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function openFaultModal(faultId = null) {
+            const modal = document.getElementById('faultEditModal');
+            modal.classList.remove('hidden');
+
+            if (faultId) {
+                const f = faultsDB.find(item => item.id === faultId);
+                document.getElementById('faultModalTitle').textContent = 'تعديل بيانات العطل';
+                document.getElementById('editFaultId').value = f.id;
+                document.getElementById('fName').value = f.name;
+                document.getElementById('fCategory').value = f.category;
+                document.getElementById('fSeverity').value = f.severity;
+                document.getElementById('fFreqRange').value = f.freqRange;
+                document.getElementById('fSignature').value = f.signature;
+                document.getElementById('fCost').value = f.cost;
+                document.getElementById('fCauses').value = f.causes;
+                document.getElementById('fAction').value = f.action;
+            } else {
+                document.getElementById('faultModalTitle').textContent = 'إضافة عطل جديد لقاعدة البيانات';
+                document.getElementById('editFaultId').value = '';
+                document.getElementById('fName').value = '';
+                document.getElementById('fCategory').value = 'المحرك';
+                document.getElementById('fSeverity').value = 'متوسطة';
+                document.getElementById('fFreqRange').value = '500 - 1200 Hz';
+                document.getElementById('fSignature').value = '';
+                document.getElementById('fCost').value = '';
+                document.getElementById('fCauses').value = '';
+                document.getElementById('fAction').value = '';
+            }
+        }
+
+        function closeFaultModal() {
+            document.getElementById('faultEditModal').classList.add('hidden');
+        }
+
+        function saveFaultFromModal() {
+            const idVal = document.getElementById('editFaultId').value;
+            const name = document.getElementById('fName').value.trim();
+            if (!name) {
+                showToast('يرجى إدخال اسم العطل', 'error');
+                return;
+            }
+
+            const faultObj = {
+                id: idVal ? parseInt(idVal) : Date.now(),
+                name,
+                category: document.getElementById('fCategory').value,
+                severity: document.getElementById('fSeverity').value,
+                freqRange: document.getElementById('fFreqRange').value || '400 - 1000 Hz',
+                peakHz: parseInt((document.getElementById('fFreqRange').value.match(/\d+/) || [700])[0]),
+                signature: document.getElementById('fSignature').value || 'بصمة صوتية مخصصة',
+                cost: document.getElementById('fCost').value || 'يحدد بعد الفحص',
+                causes: document.getElementById('fCauses').value || 'تآكل ميكانيكي أو خلل تشغيلي.',
+                action: document.getElementById('fAction').value || 'فحص القطعة واستبدال التالف.',
+                keywords: name.split(' ')
+            };
+
+            if (idVal) {
+                const idx = faultsDB.findIndex(f => f.id === parseInt(idVal));
+                if (idx !== -1) faultsDB[idx] = faultObj;
+                showToast('تم تحديث بيانات العطل بنجاح');
+            } else {
+                faultsDB.unshift(faultObj);
+                showToast('تمت إضافة العطل الجديد إلى القاعدة');
+            }
+
+            localStorage.setItem(STORAGE_KEYS.FAULTS, JSON.stringify(faultsDB));
+            updateBadges();
+            renderOwnerFaultsTable();
+            renderFaultsDatabase();
+            populateSampleSelect();
+            closeFaultModal();
+        }
+
+        function deleteFault(id) {
+            faultsDB = faultsDB.filter(f => f.id !== id);
+            localStorage.setItem(STORAGE_KEYS.FAULTS, JSON.stringify(faultsDB));
+            updateBadges();
+            renderOwnerFaultsTable();
+            renderFaultsDatabase();
+            populateSampleSelect();
+            showToast('تم حذف العطل من قاعدة البيانات');
+        }
+
+        // تصدير واستيراد JSON
+        function exportSystemJSON() {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                settings: siteSettings,
+                faults: faultsDB
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `AutoDiag_AI_Backup_${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('تم تصدير ملف النسخة الاحتياطية JSON');
+        }
+
+        function importSystemJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.faults && Array.isArray(data.faults)) {
+                        faultsDB = data.faults;
+                        localStorage.setItem(STORAGE_KEYS.FAULTS, JSON.stringify(faultsDB));
+                    }
+                    if (data.settings) {
+                        siteSettings = { ...siteSettings, ...data.settings };
+                        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(siteSettings));
+                        applySiteSettings();
+                    }
+                    updateBadges();
+                    renderOwnerFaultsTable();
+                    renderFaultsDatabase();
+                    populateSampleSelect();
+                    showToast('تم استيراد البيانات وتحديث النظام بنجاح ✅');
+                } catch (err) {
+                    showToast('ملف JSON غير صالح', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function resetToFactoryDefaults() {
+            faultsDB = JSON.parse(JSON.stringify(DEFAULT_FAULTS));
+            localStorage.setItem(STORAGE_KEYS.FAULTS, JSON.stringify(faultsDB));
+            updateBadges();
+            renderOwnerFaultsTable();
+            renderFaultsDatabase();
+            populateSampleSelect();
+            showToast('تمت استعادة قاعدة الـ 20 عطل الافتراضية');
+        }
+
+        // ============================================================================
+        // 9. نظام الإشعارات البصرية (Toast System)
+        // ============================================================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 dark:bg-slate-800 text-white border border-slate-700';
+            toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
